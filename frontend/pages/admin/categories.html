@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Categories - Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-layout">
+    <aside class="dashboard-sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon"><i class="fas fa-prescription-bottle-medical"></i></div>
+        <span>Admin Panel</span>
+      </div>
+      <div class="sidebar-section">Main</div>
+      <nav class="sidebar-menu">
+        <a href="dashboard.html"><i class="fas fa-chart-pie"></i> Dashboard</a>
+        <a href="products.html"><i class="fas fa-pills"></i> Products</a>
+        <a href="categories.html" class="active"><i class="fas fa-tags"></i> Categories</a>
+        <a href="orders.html"><i class="fas fa-shopping-bag"></i> Orders</a>
+      </nav>
+      <div class="sidebar-section">Management</div>
+      <nav class="sidebar-menu">
+        <a href="users.html"><i class="fas fa-users"></i> Users</a>
+        <a href="suppliers.html"><i class="fas fa-truck"></i> Suppliers</a>
+        <a href="../manager/stock.html"><i class="fas fa-warehouse"></i> Stock</a>
+      </nav>
+      <div class="sidebar-section">Account</div>
+      <nav class="sidebar-menu">
+        <a href="../../index.html"><i class="fas fa-home"></i> View Site</a>
+        <a href="#" onclick="UI.logout(); return false;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+      </nav>
+    </aside>
+
+    <main class="dashboard-main">
+      <div class="dashboard-header">
+        <button class="sidebar-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">
+          <i class="fas fa-bars"></i>
+        </button>
+        <div>
+          <h1>Categories</h1>
+          <p class="subtitle">Organize your product catalog</p>
+        </div>
+        <button class="btn btn-primary" onclick="openModal()">
+          <i class="fas fa-plus"></i> Add Category
+        </button>
+      </div>
+
+      <div class="data-table">
+        <div class="table-header">
+          <h2>All Categories</h2>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Slug</th>
+                <th>Description</th>
+                <th>Products</th>
+                <th>Order</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="categoriesTable">
+              <tr><td colspan="6" class="text-center"><div class="spinner" style="margin: 2rem auto;"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="categoryModal" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Add Category</h2>
+        <button class="modal-close" onclick="closeModal()"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <form id="categoryForm">
+          <input type="hidden" id="categoryId">
+
+          <div class="form-group">
+            <label class="form-label">Name *</label>
+            <input type="text" id="name" class="form-control" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea id="description" class="form-control" rows="3"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Display Order</label>
+            <input type="number" id="displayOrder" class="form-control" value="0">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveCategory()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../js/api.js"></script>
+  <script src="../../js/ui.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      Theme.init();
+      if (!Utils.requireAuth() || !Utils.requireRole('admin')) return;
+      await loadCategories();
+    });
+
+    async function loadCategories() {
+      try {
+        const data = await API.get('/categories');
+        const tbody = document.getElementById('categoriesTable');
+
+        if (data.categories.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No categories</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.categories.map(c => `
+          <tr>
+            <td><strong>${c.name}</strong></td>
+            <td><code>${c.slug}</code></td>
+            <td>${Utils.truncate(c.description, 80) || '-'}</td>
+            <td>${c.product_count}</td>
+            <td>${c.display_order}</td>
+            <td>
+              <button class="action-btn" onclick='editCategory(${JSON.stringify(c)})' title="Edit"><i class="fas fa-edit"></i></button>
+              <button class="action-btn danger" onclick="deleteCategory(${c.id})" title="Delete"><i class="fas fa-trash"></i></button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    function openModal() {
+      document.getElementById('modalTitle').textContent = 'Add Category';
+      document.getElementById('categoryForm').reset();
+      document.getElementById('categoryId').value = '';
+      document.getElementById('categoryModal').classList.add('active');
+    }
+
+    function editCategory(cat) {
+      document.getElementById('modalTitle').textContent = 'Edit Category';
+      document.getElementById('categoryId').value = cat.id;
+      document.getElementById('name').value = cat.name;
+      document.getElementById('description').value = cat.description || '';
+      document.getElementById('displayOrder').value = cat.display_order;
+      document.getElementById('categoryModal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('categoryModal').classList.remove('active');
+    }
+
+    async function saveCategory() {
+      const id = document.getElementById('categoryId').value;
+      const data = {
+        name: document.getElementById('name').value,
+        description: document.getElementById('description').value,
+        display_order: document.getElementById('displayOrder').value
+      };
+
+      try {
+        if (id) {
+          await API.put(`/categories/${id}`, data);
+          Toast.success('Category updated');
+        } else {
+          await API.post('/categories', data);
+          Toast.success('Category created');
+        }
+        closeModal();
+        await loadCategories();
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    async function deleteCategory(id) {
+      if (!confirm('Delete this category?')) return;
+      try {
+        await API.delete(`/categories/${id}`);
+        Toast.success('Category deleted');
+        await loadCategories();
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+  </script>
+</body>
+</html>

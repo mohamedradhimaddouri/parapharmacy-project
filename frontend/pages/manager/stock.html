@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stock Management - ParaPharma</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-layout">
+    <aside class="dashboard-sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon"><i class="fas fa-warehouse"></i></div>
+        <span>Manager Panel</span>
+      </div>
+      <div class="sidebar-section">Main</div>
+      <nav class="sidebar-menu">
+        <a href="dashboard.html"><i class="fas fa-chart-pie"></i> Dashboard</a>
+        <a href="stock.html" class="active"><i class="fas fa-warehouse"></i> Stock Management</a>
+        <a href="orders.html"><i class="fas fa-shopping-bag"></i> Orders</a>
+      </nav>
+      <div class="sidebar-section">Inventory</div>
+      <nav class="sidebar-menu">
+        <a href="../admin/products.html"><i class="fas fa-pills"></i> Products</a>
+        <a href="../admin/suppliers.html"><i class="fas fa-truck"></i> Suppliers</a>
+      </nav>
+      <div class="sidebar-section">Financial</div>
+      <nav class="sidebar-menu">
+        <a href="reports.html"><i class="fas fa-chart-line"></i> Reports</a>
+      </nav>
+      <div class="sidebar-section">Account</div>
+      <nav class="sidebar-menu">
+        <a href="../../index.html"><i class="fas fa-home"></i> View Site</a>
+        <a href="#" onclick="UI.logout(); return false;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+      </nav>
+    </aside>
+
+    <main class="dashboard-main">
+      <div class="dashboard-header">
+        <button class="sidebar-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">
+          <i class="fas fa-bars"></i>
+        </button>
+        <div>
+          <h1>Stock Management</h1>
+          <p class="subtitle">Monitor and adjust inventory levels</p>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-secondary" onclick="exportStock()">
+            <i class="fas fa-download"></i> Export
+          </button>
+          <button class="btn btn-primary" onclick="openBarcodeScanner()">
+            <i class="fas fa-barcode"></i> Scan
+          </button>
+        </div>
+      </div>
+
+      <div id="summaryStats">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+
+      <div class="data-table mt-3">
+        <div class="table-header">
+          <h2>Inventory</h2>
+          <div class="table-actions">
+            <input type="text" id="searchInput" class="form-control" placeholder="Search..." style="min-width: 200px;" oninput="filterStock()">
+            <select id="filterStatus" class="form-control" onchange="filterStock()">
+              <option value="">All</option>
+              <option value="in_stock">In Stock</option>
+              <option value="low_stock">Low Stock</option>
+              <option value="out_of_stock">Out of Stock</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>SKU</th>
+                <th>Category</th>
+                <th>Supplier</th>
+                <th>Stock</th>
+                <th>Min Alert</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="stockTable">
+              <tr><td colspan="8" class="text-center"><div class="spinner" style="margin: 2rem auto;"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Adjust Stock Modal -->
+  <div id="stockModal" class="modal-overlay">
+    <div class="modal" style="max-width: 500px;">
+      <div class="modal-header">
+        <h2>Adjust Stock</h2>
+        <button class="modal-close" onclick="closeStockModal()"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <h3 id="adjustProductName" style="margin-bottom: 0.5rem;"></h3>
+        <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+          Current Stock: <strong id="currentStock"></strong>
+        </p>
+
+        <form id="stockForm">
+          <input type="hidden" id="productId">
+
+          <div class="form-group">
+            <label class="form-label">Movement Type *</label>
+            <select id="movementType" class="form-control" required>
+              <option value="in">Stock In (+)</option>
+              <option value="out">Stock Out (-)</option>
+              <option value="adjustment">Direct Adjustment</option>
+              <option value="damaged">Damaged/Lost</option>
+              <option value="return">Return</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Quantity *</label>
+            <input type="number" id="quantity" class="form-control" min="1" required>
+            <small class="text-muted" id="qtyHint">Enter the quantity to add or remove</small>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Reason *</label>
+            <input type="text" id="reason" class="form-control" required placeholder="e.g., New shipment, damaged goods">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Notes</label>
+            <textarea id="notes" class="form-control" rows="2"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeStockModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="adjustStock()">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barcode Scanner Modal -->
+  <div id="barcodeModal" class="modal-overlay">
+    <div class="modal" style="max-width: 450px;">
+      <div class="modal-header">
+        <h2><i class="fas fa-barcode"></i> Barcode Scanner</h2>
+        <button class="modal-close" onclick="closeBarcodeModal()"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom: 1rem;">Enter or scan a barcode to find a product:</p>
+        <div class="form-group">
+          <input type="text" id="barcodeInput" class="form-control" placeholder="Barcode or SKU..." autofocus
+                 onkeydown="if(event.key==='Enter') searchByBarcode()">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="searchByBarcode()">
+          <i class="fas fa-search"></i> Find Product
+        </button>
+        <div id="barcodeResult" style="margin-top: 1rem;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../js/api.js"></script>
+  <script src="../../js/ui.js"></script>
+  <script>
+    let allProducts = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      Theme.init();
+      if (!Utils.requireAuth() || !Utils.requireRole('admin', 'manager')) return;
+      await loadStock();
+
+      document.getElementById('movementType').addEventListener('change', updateQtyHint);
+    });
+
+    async function loadStock() {
+      try {
+        const data = await API.get('/stock/overview');
+        allProducts = data.products;
+        renderSummary(data.summary);
+        renderStock(data.products);
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    function renderSummary(summary) {
+      document.getElementById('summaryStats').innerHTML = `
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${summary.total_products}</div>
+                <div class="stat-label">Total Products</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-pills"></i></div>
+            </div>
+          </div>
+
+          <div class="stat-card warning">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${summary.low_stock}</div>
+                <div class="stat-label">Low Stock</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+            </div>
+          </div>
+
+          <div class="stat-card danger">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${summary.out_of_stock}</div>
+                <div class="stat-label">Out of Stock</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-times-circle"></i></div>
+            </div>
+          </div>
+
+          <div class="stat-card success">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${Utils.formatPrice(summary.total_stock_value)}</div>
+                <div class="stat-label">Inventory Value</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStock(products) {
+      const tbody = document.getElementById('stockTable');
+      if (products.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">No products</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = products.map(p => {
+        const statusMap = {
+          'in_stock': { class: 'stock-in', label: 'In Stock' },
+          'low_stock': { class: 'stock-low', label: 'Low Stock' },
+          'out_of_stock': { class: 'stock-out', label: 'Out of Stock' }
+        };
+        const status = statusMap[p.stock_status];
+
+        return `
+          <tr>
+            <td><strong>${p.name}</strong></td>
+            <td>${p.sku}</td>
+            <td>${p.category_name || '-'}</td>
+            <td>${p.supplier_name || '-'}</td>
+            <td><strong>${p.stock_quantity}</strong></td>
+            <td>${p.min_stock_alert}</td>
+            <td><span class="stock-indicator ${status.class}">${status.label}</span></td>
+            <td>
+              <button class="action-btn" onclick='openStockModal(${JSON.stringify(p)})' title="Adjust">
+                <i class="fas fa-edit"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function filterStock() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const status = document.getElementById('filterStatus').value;
+
+      const filtered = allProducts.filter(p => {
+        const matchSearch = !search ||
+          p.name.toLowerCase().includes(search) ||
+          p.sku.toLowerCase().includes(search);
+        const matchStatus = !status || p.stock_status === status;
+        return matchSearch && matchStatus;
+      });
+
+      renderStock(filtered);
+    }
+
+    function openStockModal(product) {
+      document.getElementById('productId').value = product.id;
+      document.getElementById('adjustProductName').textContent = product.name;
+      document.getElementById('currentStock').textContent = product.stock_quantity;
+      document.getElementById('stockForm').reset();
+      document.getElementById('movementType').value = 'in';
+      document.getElementById('stockModal').classList.add('active');
+      updateQtyHint();
+    }
+
+    function closeStockModal() {
+      document.getElementById('stockModal').classList.remove('active');
+    }
+
+    function updateQtyHint() {
+      const type = document.getElementById('movementType').value;
+      const hint = {
+        in: 'Quantity to add to stock',
+        out: 'Quantity to remove from stock',
+        adjustment: 'New total stock value',
+        damaged: 'Quantity damaged or lost',
+        return: 'Quantity returned to stock'
+      };
+      document.getElementById('qtyHint').textContent = hint[type];
+    }
+
+    async function adjustStock() {
+      const data = {
+        product_id: parseInt(document.getElementById('productId').value),
+        movement_type: document.getElementById('movementType').value,
+        quantity: parseInt(document.getElementById('quantity').value),
+        reason: document.getElementById('reason').value,
+        notes: document.getElementById('notes').value
+      };
+
+      if (!data.quantity || data.quantity < 1) {
+        Toast.error('Please enter a valid quantity');
+        return;
+      }
+
+      try {
+        await API.post('/stock/adjust', data);
+        Toast.success(`Stock adjusted successfully`);
+        closeStockModal();
+        await loadStock();
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    function openBarcodeScanner() {
+      document.getElementById('barcodeInput').value = '';
+      document.getElementById('barcodeResult').innerHTML = '';
+      document.getElementById('barcodeModal').classList.add('active');
+      setTimeout(() => document.getElementById('barcodeInput').focus(), 100);
+    }
+
+    function closeBarcodeModal() {
+      document.getElementById('barcodeModal').classList.remove('active');
+    }
+
+    function searchByBarcode() {
+      const code = document.getElementById('barcodeInput').value.trim();
+      if (!code) return;
+
+      const product = allProducts.find(p =>
+        p.sku.toLowerCase() === code.toLowerCase() ||
+        (p.barcode && p.barcode === code)
+      );
+
+      const result = document.getElementById('barcodeResult');
+      if (product) {
+        result.innerHTML = `
+          <div class="alert alert-success">
+            <i class="fas fa-check-circle"></i>
+            <div>
+              <strong>${product.name}</strong><br>
+              SKU: ${product.sku} | Stock: ${product.stock_quantity}
+            </div>
+          </div>
+          <button class="btn btn-primary btn-block mt-2" onclick="closeBarcodeModal(); openStockModal(${JSON.stringify(product).replace(/"/g, '&quot;')})">
+            <i class="fas fa-edit"></i> Adjust Stock
+          </button>
+        `;
+      } else {
+        result.innerHTML = `
+          <div class="alert alert-error">
+            <i class="fas fa-times-circle"></i>
+            Product not found for barcode: ${code}
+          </div>
+        `;
+      }
+    }
+
+    function exportStock() {
+      const csv = [
+        ['Name', 'SKU', 'Category', 'Supplier', 'Stock', 'Min Alert', 'Status'].join(','),
+        ...allProducts.map(p => [
+          `"${p.name}"`,
+          p.sku,
+          `"${p.category_name || ''}"`,
+          `"${p.supplier_name || ''}"`,
+          p.stock_quantity,
+          p.min_stock_alert,
+          p.stock_status
+        ].join(','))
+      ].join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `stock-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      Toast.success('Stock exported to CSV');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout - ParaPharma</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/components.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <div class="container page-content">
+    <div class="section-header" style="text-align: left; margin-bottom: 2rem;">
+      <h2><i class="fas fa-credit-card"></i> Checkout</h2>
+      <p>Complete your order</p>
+    </div>
+
+    <div id="checkoutContainer">
+      <div class="loading-overlay"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+  <div id="footer"></div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/ui.js"></script>
+  <script>
+    let cartItems = [];
+    let userData = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      UI.init();
+
+      if (!Utils.requireAuth()) return;
+
+      await loadCheckout();
+    });
+
+    async function loadCheckout() {
+      try {
+        // Load user profile to prefill shipping
+        const profile = await API.get('/auth/me');
+        userData = profile.user;
+
+        // Load cart
+        const cart = await API.get('/user/cart');
+        cartItems = cart.items;
+
+        if (cartItems.length === 0) {
+          document.getElementById('checkoutContainer').innerHTML = `
+            <div class="empty-state">
+              <div class="icon"><i class="fas fa-shopping-cart"></i></div>
+              <h3>Your cart is empty</h3>
+              <a href="products.html" class="btn btn-primary mt-3">Shop Now</a>
+            </div>
+          `;
+          return;
+        }
+
+        renderCheckout();
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    function renderCheckout() {
+      const subtotal = cartItems.reduce((sum, i) =>
+        sum + parseFloat(i.discount_price || i.price) * i.quantity, 0);
+      const tax = subtotal * 0.19;
+      const shipping = subtotal >= 100 ? 0 : 7;
+      const total = subtotal + tax + shipping;
+
+      document.getElementById('checkoutContainer').innerHTML = `
+        <div class="cart-layout">
+          <div>
+            <form id="checkoutForm">
+              <div class="card mb-3">
+                <h3 style="margin-bottom: 1.25rem;"><i class="fas fa-truck"></i> Shipping Information</h3>
+
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label">First Name *</label>
+                    <input type="text" class="form-control" value="${userData.first_name || ''}" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Last Name *</label>
+                    <input type="text" class="form-control" value="${userData.last_name || ''}" required>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Phone Number *</label>
+                  <input type="tel" id="phone" class="form-control" value="${userData.phone || ''}" required>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Address *</label>
+                  <textarea id="address" class="form-control" rows="2" required>${userData.address || ''}</textarea>
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label">City *</label>
+                    <input type="text" id="city" class="form-control" value="${userData.city || ''}" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Postal Code</label>
+                    <input type="text" id="postalCode" class="form-control" value="${userData.postal_code || ''}">
+                  </div>
+                </div>
+              </div>
+
+              <div class="card mb-3">
+                <h3 style="margin-bottom: 1.25rem;"><i class="fas fa-credit-card"></i> Payment Method</h3>
+
+                <div class="form-group">
+                  <label style="display: flex; align-items: center; gap: 0.75rem; padding: 1rem; border: 2px solid var(--border); border-radius: var(--radius); cursor: pointer; margin-bottom: 0.5rem;">
+                    <input type="radio" name="payment" value="cash_on_delivery" checked>
+                    <i class="fas fa-money-bill-wave" style="color: var(--success); font-size: 1.5rem;"></i>
+                    <div>
+                      <strong>Cash on Delivery</strong>
+                      <div style="font-size: 0.85rem; color: var(--text-secondary);">Pay when you receive your order</div>
+                    </div>
+                  </label>
+
+                  <label style="display: flex; align-items: center; gap: 0.75rem; padding: 1rem; border: 2px solid var(--border); border-radius: var(--radius); cursor: pointer; margin-bottom: 0.5rem;">
+                    <input type="radio" name="payment" value="card">
+                    <i class="fas fa-credit-card" style="color: var(--info); font-size: 1.5rem;"></i>
+                    <div>
+                      <strong>Credit/Debit Card</strong>
+                      <div style="font-size: 0.85rem; color: var(--text-secondary);">Visa, Mastercard accepted</div>
+                    </div>
+                  </label>
+
+                  <label style="display: flex; align-items: center; gap: 0.75rem; padding: 1rem; border: 2px solid var(--border); border-radius: var(--radius); cursor: pointer;">
+                    <input type="radio" name="payment" value="bank_transfer">
+                    <i class="fas fa-university" style="color: var(--secondary); font-size: 1.5rem;"></i>
+                    <div>
+                      <strong>Bank Transfer</strong>
+                      <div style="font-size: 0.85rem; color: var(--text-secondary);">Wire transfer to our account</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="card mb-3">
+                <h3 style="margin-bottom: 1.25rem;"><i class="fas fa-comment"></i> Order Notes (Optional)</h3>
+                <textarea id="notes" class="form-control" rows="3" placeholder="Special instructions for delivery..."></textarea>
+              </div>
+            </form>
+          </div>
+
+          <div class="cart-summary">
+            <h3 style="margin-bottom: 1.25rem;">Your Order</h3>
+
+            <div style="max-height: 280px; overflow-y: auto; margin-bottom: 1rem;">
+              ${cartItems.map(item => `
+                <div style="display: flex; gap: 0.75rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border);">
+                  <div style="width: 60px; height: 60px; background: var(--gray-100); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--primary); flex-shrink: 0; overflow: hidden;">
+                    ${item.image ? `<img src="${Utils.getImageUrl(item.image)}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">` : '<i class="fas fa-pills"></i>'}
+                  </div>
+                  <div style="flex: 1; min-width: 0;">
+                    <div style="font-weight: 500; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${item.name}</div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary);">${item.quantity} × ${Utils.formatPrice(item.discount_price || item.price)}</div>
+                  </div>
+                  <div style="font-weight: 600;">${Utils.formatPrice((item.discount_price || item.price) * item.quantity)}</div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="summary-row"><span>Subtotal</span><span>${Utils.formatPrice(subtotal)}</span></div>
+            <div class="summary-row"><span>VAT (19%)</span><span>${Utils.formatPrice(tax)}</span></div>
+            <div class="summary-row"><span>Shipping</span><span>${shipping === 0 ? '<span class="text-success">FREE</span>' : Utils.formatPrice(shipping)}</span></div>
+            <div class="summary-row"><span>Total</span><span class="text-primary">${Utils.formatPrice(total)}</span></div>
+
+            <button class="btn btn-primary btn-block btn-lg mt-3" onclick="placeOrder()">
+              <i class="fas fa-lock"></i> Place Order
+            </button>
+
+            <div style="text-align: center; margin-top: 1rem; color: var(--text-secondary); font-size: 0.85rem;">
+              <i class="fas fa-shield-alt text-success"></i> Secure checkout
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function placeOrder() {
+      const phone = document.getElementById('phone').value.trim();
+      const address = document.getElementById('address').value.trim();
+      const city = document.getElementById('city').value.trim();
+      const paymentMethod = document.querySelector('input[name="payment"]:checked').value;
+
+      if (!phone || !address || !city) {
+        Toast.error('Please fill in all required fields');
+        return;
+      }
+
+      const orderBtn = event.target;
+      orderBtn.disabled = true;
+      orderBtn.innerHTML = '<div class="spinner" style="width:20px; height:20px; border-width:3px;"></div> Processing...';
+
+      try {
+        const orderData = {
+          items: cartItems.map(i => ({ product_id: i.product_id, quantity: i.quantity })),
+          shipping_address: address,
+          shipping_city: city,
+          shipping_postal_code: document.getElementById('postalCode').value,
+          shipping_phone: phone,
+          payment_method: paymentMethod,
+          notes: document.getElementById('notes').value
+        };
+
+        const result = await API.post('/orders', orderData);
+
+        Toast.success('Order placed successfully!');
+
+        setTimeout(() => {
+          window.location.href = `orders.html?new=${result.order.id}`;
+        }, 1500);
+      } catch (error) {
+        Toast.error(error.message);
+        orderBtn.disabled = false;
+        orderBtn.innerHTML = '<i class="fas fa-lock"></i> Place Order';
+      }
+    }
+  </script>
+</body>
+</html>

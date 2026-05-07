@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact Us - ParaPharma</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/components.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <div class="container page-content">
+    <div class="section-header">
+      <h2>Get in Touch</h2>
+      <p>We're here to help. Reach out anytime.</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 2rem;">
+      <div>
+        <div class="card mb-3">
+          <h3 style="margin-bottom: 1rem;">Contact Information</h3>
+
+          <div style="display: flex; align-items: flex-start; gap: 1rem; margin-bottom: 1.25rem;">
+            <div class="feature-icon" style="width: 45px; height: 45px; font-size: 1.2rem; flex-shrink: 0;">
+              <i class="fas fa-map-marker-alt"></i>
+            </div>
+            <div>
+              <strong>Address</strong>
+              <div style="color: var(--text-secondary);">Avenue Habib Bourguiba<br>Tunis 1000, Tunisia</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 1rem; margin-bottom: 1.25rem;">
+            <div class="feature-icon" style="width: 45px; height: 45px; font-size: 1.2rem; flex-shrink: 0;">
+              <i class="fas fa-phone"></i>
+            </div>
+            <div>
+              <strong>Phone</strong>
+              <div style="color: var(--text-secondary);">+216 71 234 567<br>+216 71 234 568</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 1rem; margin-bottom: 1.25rem;">
+            <div class="feature-icon" style="width: 45px; height: 45px; font-size: 1.2rem; flex-shrink: 0;">
+              <i class="fas fa-envelope"></i>
+            </div>
+            <div>
+              <strong>Email</strong>
+              <div style="color: var(--text-secondary);">contact@parapharma.tn<br>support@parapharma.tn</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 1rem;">
+            <div class="feature-icon" style="width: 45px; height: 45px; font-size: 1.2rem; flex-shrink: 0;">
+              <i class="fas fa-clock"></i>
+            </div>
+            <div>
+              <strong>Hours</strong>
+              <div style="color: var(--text-secondary);">Mon - Sat: 8AM - 8PM<br>Sunday: 9AM - 1PM</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom: 1rem;">Follow Us</h3>
+          <div class="social-links">
+            <a href="#" style="background: var(--primary);"><i class="fab fa-facebook"></i></a>
+            <a href="#" style="background: var(--primary);"><i class="fab fa-instagram"></i></a>
+            <a href="#" style="background: var(--primary);"><i class="fab fa-twitter"></i></a>
+            <a href="#" style="background: var(--primary);"><i class="fab fa-linkedin"></i></a>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3 style="margin-bottom: 1.5rem;">Send us a Message</h3>
+
+          <form id="contactForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Your Name *</label>
+                <input type="text" class="form-control" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Email *</label>
+                <input type="email" class="form-control" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Phone</label>
+                <input type="tel" class="form-control">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Subject *</label>
+                <select class="form-control" required>
+                  <option value="">Select subject</option>
+                  <option>General Inquiry</option>
+                  <option>Order Issue</option>
+                  <option>Product Question</option>
+                  <option>Partnership</option>
+                  <option>Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Message *</label>
+              <textarea class="form-control" rows="6" required placeholder="How can we help you?"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg">
+              <i class="fas fa-paper-plane"></i> Send Message
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="footer"></div>
+  <div id="chatbot"></div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/ui.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => UI.init('contact'));
+
+    document.getElementById('contactForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      Toast.success('Message sent! We will reply within 24 hours.');
+      e.target.reset();
+    });
+  </script>
+</body>
+</html>

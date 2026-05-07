@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manager Dashboard - ParaPharma</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/dashboard.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="dashboard-layout">
+    <aside class="dashboard-sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon"><i class="fas fa-warehouse"></i></div>
+        <span>Manager Panel</span>
+      </div>
+
+      <div class="sidebar-section">Main</div>
+      <nav class="sidebar-menu">
+        <a href="dashboard.html" class="active"><i class="fas fa-chart-pie"></i> Dashboard</a>
+        <a href="stock.html"><i class="fas fa-warehouse"></i> Stock Management</a>
+        <a href="orders.html"><i class="fas fa-shopping-bag"></i> Orders</a>
+      </nav>
+
+      <div class="sidebar-section">Inventory</div>
+      <nav class="sidebar-menu">
+        <a href="../admin/products.html"><i class="fas fa-pills"></i> Products</a>
+        <a href="../admin/suppliers.html"><i class="fas fa-truck"></i> Suppliers</a>
+      </nav>
+
+      <div class="sidebar-section">Financial</div>
+      <nav class="sidebar-menu">
+        <a href="reports.html"><i class="fas fa-chart-line"></i> Reports</a>
+      </nav>
+
+      <div class="sidebar-section">Account</div>
+      <nav class="sidebar-menu">
+        <a href="../../index.html"><i class="fas fa-home"></i> View Site</a>
+        <a href="#" onclick="UI.logout(); return false;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+      </nav>
+    </aside>
+
+    <main class="dashboard-main">
+      <div class="dashboard-header">
+        <button class="sidebar-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">
+          <i class="fas fa-bars"></i>
+        </button>
+        <div>
+          <h1>Manager Dashboard</h1>
+          <p class="subtitle">Stock & Operations Overview</p>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-secondary theme-toggle" onclick="Theme.toggle()">
+            <i class="fas fa-moon"></i>
+          </button>
+          <span id="userName" style="color: var(--text-secondary); align-self: center;"></span>
+        </div>
+      </div>
+
+      <div id="statsContainer">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+
+      <div class="charts-grid mt-3">
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>Sales Trend</h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="salesChart"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3><i class="fas fa-exclamation-triangle text-warning"></i> Low Stock Alerts</h3>
+          </div>
+          <div id="lowStockList" style="max-height: 300px; overflow-y: auto;"></div>
+        </div>
+      </div>
+
+      <div class="data-table mt-3">
+        <div class="table-header">
+          <h2>Pending Orders to Process</h2>
+          <a href="orders.html" class="btn btn-primary btn-sm">View All</a>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Order #</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pendingOrdersTable">
+              <tr><td colspan="6" class="text-center"><div class="spinner" style="margin: 2rem auto;"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../../js/api.js"></script>
+  <script src="../../js/ui.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      Theme.init();
+      if (!Utils.requireAuth() || !Utils.requireRole('admin', 'manager')) return;
+
+      const user = API.getUser();
+      document.getElementById('userName').textContent = `${user.first_name} ${user.last_name}`;
+
+      await loadDashboard();
+      await loadLowStock();
+      await loadPendingOrders();
+    });
+
+    async function loadDashboard() {
+      try {
+        const data = await API.get('/admin/dashboard');
+        renderStats(data.stats);
+        renderSalesChart(data.sales_by_month);
+      } catch (error) {
+        Toast.error('Failed to load dashboard');
+      }
+    }
+
+    function renderStats(stats) {
+      document.getElementById('statsContainer').innerHTML = `
+        <div class="stats-grid">
+          <div class="stat-card warning">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${stats.pending_orders}</div>
+                <div class="stat-label">Pending Orders</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-clock"></i></div>
+            </div>
+          </div>
+
+          <div class="stat-card danger">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${stats.low_stock_count}</div>
+                <div class="stat-label">Low Stock Items</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${stats.products}</div>
+                <div class="stat-label">Total Products</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-pills"></i></div>
+            </div>
+          </div>
+
+          <div class="stat-card success">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${Utils.formatPrice(stats.today_revenue)}</div>
+                <div class="stat-label">Today's Revenue</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-coins"></i></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSalesChart(data) {
+      const ctx = document.getElementById('salesChart').getContext('2d');
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: data.map(d => d.month),
+          datasets: [{
+            label: 'Revenue (TND)',
+            data: data.map(d => parseFloat(d.revenue)),
+            backgroundColor: 'rgba(0, 168, 107, 0.7)',
+            borderColor: '#00a86b',
+            borderWidth: 2,
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false
+        }
+      });
+    }
+
+    async function loadLowStock() {
+      try {
+        const data = await API.get('/stock/low');
+        const container = document.getElementById('lowStockList');
+
+        if (data.products.length === 0) {
+          container.innerHTML = '<p class="text-center text-muted" style="padding: 2rem;">All products are well stocked! 🎉</p>';
+          return;
+        }
+
+        container.innerHTML = data.products.map(p => `
+          <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border);">
+            <div style="width: 40px; height: 40px; background: var(--gray-100); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--primary);">
+              <i class="fas fa-pills"></i>
+            </div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${p.name}</div>
+              <div style="font-size: 0.85rem; color: var(--text-secondary);">SKU: ${p.sku}</div>
+            </div>
+            <span class="stock-indicator stock-${p.stock_quantity === 0 ? 'out' : 'low'}">
+              ${p.stock_quantity} / ${p.min_stock_alert}
+            </span>
+          </div>
+        `).join('');
+      } catch (error) {
+        console.error(error);
+      }
+    }
+
+    async function loadPendingOrders() {
+      try {
+        const data = await API.get('/orders?status=pending');
+        const tbody = document.getElementById('pendingOrdersTable');
+
+        if (data.orders.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No pending orders</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.orders.slice(0, 5).map(o => `
+          <tr>
+            <td><strong>${o.order_number}</strong></td>
+            <td>${o.first_name} ${o.last_name}</td>
+            <td>${Utils.formatDate(o.created_at)}</td>
+            <td><strong>${Utils.formatPrice(o.total_amount)}</strong></td>
+            <td><span class="status-badge status-${o.status}">${o.status}</span></td>
+            <td>
+              <a href="orders.html" class="btn btn-primary btn-sm">Process</a>
+            </td>
+          </tr>
+        `).join('');
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  </script>
+</body>
+</html>

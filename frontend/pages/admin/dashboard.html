@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - ParaPharma</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/dashboard.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="dashboard-layout">
+    <aside class="dashboard-sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon"><i class="fas fa-prescription-bottle-medical"></i></div>
+        <span>Admin Panel</span>
+      </div>
+
+      <div class="sidebar-section">Main</div>
+      <nav class="sidebar-menu">
+        <a href="dashboard.html" class="active"><i class="fas fa-chart-pie"></i> Dashboard</a>
+        <a href="products.html"><i class="fas fa-pills"></i> Products</a>
+        <a href="categories.html"><i class="fas fa-tags"></i> Categories</a>
+        <a href="orders.html"><i class="fas fa-shopping-bag"></i> Orders</a>
+      </nav>
+
+      <div class="sidebar-section">Management</div>
+      <nav class="sidebar-menu">
+        <a href="users.html"><i class="fas fa-users"></i> Users</a>
+        <a href="suppliers.html"><i class="fas fa-truck"></i> Suppliers</a>
+        <a href="../manager/stock.html"><i class="fas fa-warehouse"></i> Stock</a>
+      </nav>
+
+      <div class="sidebar-section">Reports</div>
+      <nav class="sidebar-menu">
+        <a href="../manager/reports.html"><i class="fas fa-chart-line"></i> Financial Reports</a>
+      </nav>
+
+      <div class="sidebar-section">Account</div>
+      <nav class="sidebar-menu">
+        <a href="../../index.html"><i class="fas fa-home"></i> View Site</a>
+        <a href="#" onclick="UI.logout(); return false;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+      </nav>
+    </aside>
+
+    <main class="dashboard-main">
+      <div class="dashboard-header">
+        <button class="sidebar-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">
+          <i class="fas fa-bars"></i>
+        </button>
+        <div>
+          <h1>Dashboard Overview</h1>
+          <p class="subtitle">Welcome back! Here's what's happening today.</p>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-secondary theme-toggle" onclick="Theme.toggle()">
+            <i class="fas fa-moon"></i>
+          </button>
+          <span id="userName" style="color: var(--text-secondary); align-self: center;"></span>
+        </div>
+      </div>
+
+      <div id="statsContainer">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+
+      <div class="charts-grid mt-3">
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>Sales Overview (Last 6 Months)</h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="salesChart"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>Top Products</h3>
+          </div>
+          <div id="topProducts"></div>
+        </div>
+      </div>
+
+      <div class="data-table mt-3">
+        <div class="table-header">
+          <h2>Recent Orders</h2>
+          <a href="orders.html" class="btn btn-primary btn-sm">View All</a>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Order #</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Total</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="recentOrdersTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../../js/api.js"></script>
+  <script src="../../js/ui.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      Theme.init();
+
+      if (!Utils.requireAuth() || !Utils.requireRole('admin')) return;
+
+      const user = API.getUser();
+      document.getElementById('userName').textContent = `${user.first_name} ${user.last_name}`;
+
+      await loadDashboard();
+    });
+
+    async function loadDashboard() {
+      try {
+        const data = await API.get('/admin/dashboard');
+        renderStats(data.stats);
+        renderSalesChart(data.sales_by_month);
+        renderTopProducts(data.top_products);
+        renderRecentOrders(data.recent_orders);
+      } catch (error) {
+        Toast.error('Failed to load dashboard: ' + error.message);
+      }
+    }
+
+    function renderStats(stats) {
+      document.getElementById('statsContainer').innerHTML = `
+        <div class="stats-grid">
+          <div class="stat-card success">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${Utils.formatPrice(stats.total_revenue)}</div>
+                <div class="stat-label">Total Revenue</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
+            </div>
+            <div class="stat-change up">
+              <i class="fas fa-arrow-up"></i> ${Utils.formatPrice(stats.monthly_revenue)} this month
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${stats.orders}</div>
+                <div class="stat-label">Total Orders</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-shopping-bag"></i></div>
+            </div>
+            <div class="stat-change">
+              ${stats.pending_orders} pending
+            </div>
+          </div>
+
+          <div class="stat-card info">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${stats.users}</div>
+                <div class="stat-label">Customers</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-users"></i></div>
+            </div>
+          </div>
+
+          <div class="stat-card warning">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${stats.products}</div>
+                <div class="stat-label">Products</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-pills"></i></div>
+            </div>
+            <div class="stat-change ${stats.low_stock_count > 0 ? 'down' : 'up'}">
+              ${stats.low_stock_count} low stock
+            </div>
+          </div>
+
+          <div class="stat-card success">
+            <div class="stat-header">
+              <div>
+                <div class="stat-value">${Utils.formatPrice(stats.today_revenue)}</div>
+                <div class="stat-label">Today's Revenue</div>
+              </div>
+              <div class="stat-icon"><i class="fas fa-coins"></i></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSalesChart(data) {
+      const ctx = document.getElementById('salesChart').getContext('2d');
+      new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.map(d => d.month),
+          datasets: [{
+            label: 'Revenue (TND)',
+            data: data.map(d => parseFloat(d.revenue)),
+            borderColor: '#00a86b',
+            backgroundColor: 'rgba(0, 168, 107, 0.1)',
+            tension: 0.4,
+            fill: true
+          }, {
+            label: 'Orders',
+            data: data.map(d => d.orders),
+            borderColor: '#3b82f6',
+            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+            tension: 0.4,
+            yAxisID: 'y2'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, position: 'left' },
+            y2: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+    }
+
+    function renderTopProducts(products) {
+      if (products.length === 0) {
+        document.getElementById('topProducts').innerHTML = '<p class="text-center text-muted">No sales yet</p>';
+        return;
+      }
+
+      document.getElementById('topProducts').innerHTML = products.map((p, i) => `
+        <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border);">
+          <div style="width: 32px; height: 32px; background: var(--primary); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+            ${i + 1}
+          </div>
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${p.name}</div>
+            <div style="font-size: 0.85rem; color: var(--text-secondary);">${p.total_sold} sold</div>
+          </div>
+          <strong>${Utils.formatPrice(p.price)}</strong>
+        </div>
+      `).join('');
+    }
+
+    function renderRecentOrders(orders) {
+      const tbody = document.getElementById('recentOrdersTable');
+      if (orders.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No orders yet</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = orders.map(o => `
+        <tr>
+          <td><strong>${o.order_number}</strong></td>
+          <td>${o.customer_name}</td>
+          <td>${Utils.formatDate(o.created_at)}</td>
+          <td><strong>${Utils.formatPrice(o.total_amount)}</strong></td>
+          <td><span class="status-badge status-${o.status}">${o.status}</span></td>
+        </tr>
+      `).join('');
+    }
+  </script>
+</body>
+</html>

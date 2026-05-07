@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ParaPharma - Your Trusted Online Parapharmacy</title>
+  <meta name="description" content="Online parapharmacy with vitamins, skincare, baby care, and medical products. Fast delivery across Tunisia.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-content">
+        <div class="fade-in">
+          <h1>Your Health, Our Priority</h1>
+          <p>Discover thousands of authentic parapharmacy products. From vitamins to skincare, we deliver quality and care to your doorstep.</p>
+          <div class="hero-buttons">
+            <a href="pages/products.html" class="btn btn-primary btn-lg">
+              <i class="fas fa-shopping-bag"></i> Shop Now
+            </a>
+            <a href="#categories" class="btn btn-outline btn-lg">
+              <i class="fas fa-th"></i> Browse Categories
+            </a>
+          </div>
+        </div>
+        <div class="hero-image">
+          <i class="fas fa-prescription-bottle-medical"></i>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features">
+    <div class="container">
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon"><i class="fas fa-truck-fast"></i></div>
+          <h3>Fast Delivery</h3>
+          <p>Free shipping on orders above 100 TND. Delivery within 2-4 business days.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon"><i class="fas fa-shield-alt"></i></div>
+          <h3>Authentic Products</h3>
+          <p>100% genuine products sourced directly from authorized distributors.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon"><i class="fas fa-headset"></i></div>
+          <h3>24/7 Support</h3>
+          <p>Get expert advice from our pharmacy team anytime you need it.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon"><i class="fas fa-credit-card"></i></div>
+          <h3>Secure Payment</h3>
+          <p>Multiple payment options with full security and encryption.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Categories -->
+  <section class="categories-section" id="categories">
+    <div class="container">
+      <div class="section-header">
+        <h2>Shop by Category</h2>
+        <p>Explore our wide range of health and wellness products</p>
+      </div>
+      <div class="categories-grid" id="categoriesGrid">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Featured Products -->
+  <section class="products-section">
+    <div class="container">
+      <div class="section-header">
+        <h2>Featured Products</h2>
+        <p>Hand-picked products our customers love</p>
+      </div>
+      <div class="products-grid" id="featuredProducts">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+      <div style="text-align: center; margin-top: 2rem;">
+        <a href="pages/products.html" class="btn btn-primary btn-lg">
+          View All Products <i class="fas fa-arrow-right"></i>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Newsletter / CTA -->
+  <section style="padding: 4rem 0; background: var(--primary-lighter);">
+    <div class="container">
+      <div style="text-align: center; max-width: 600px; margin: 0 auto;">
+        <h2 style="font-size: 2rem; color: var(--primary); margin-bottom: 1rem;">
+          Stay Healthy, Stay Updated
+        </h2>
+        <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+          Subscribe to our newsletter for exclusive deals, health tips, and new product launches.
+        </p>
+        <div style="display: flex; gap: 0.5rem; max-width: 500px; margin: 0 auto;">
+          <input type="email" class="form-control" placeholder="Enter your email" style="flex: 1;">
+          <button class="btn btn-primary" onclick="Toast.success('Thank you for subscribing!')">
+            Subscribe
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="footer"></div>
+  <div id="chatbot"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      UI.init('home');
+      await loadCategories();
+      await loadFeaturedProducts();
+    });
+
+    async function loadCategories() {
+      try {
+        const data = await API.get('/categories');
+        const grid = document.getElementById('categoriesGrid');
+
+        const icons = {
+          'vitamins-supplements': 'fa-pills',
+          'skincare': 'fa-spa',
+          'hair-care': 'fa-cut',
+          'baby-care': 'fa-baby',
+          'personal-hygiene': 'fa-pump-soap',
+          'medical-devices': 'fa-stethoscope',
+          'first-aid': 'fa-kit-medical',
+          'oral-care': 'fa-tooth'
+        };
+
+        grid.innerHTML = data.categories.map(cat => `
+          <a href="pages/products.html?category=${cat.slug}" class="category-card">
+            <div class="category-icon">
+              <i class="fas ${icons[cat.slug] || 'fa-tag'}"></i>
+            </div>
+            <h3>${cat.name}</h3>
+            <span class="count">${cat.product_count} products</span>
+          </a>
+        `).join('');
+      } catch (error) {
+        document.getElementById('categoriesGrid').innerHTML =
+          '<p class="text-center text-muted">Could not load categories. Make sure the backend is running.</p>';
+      }
+    }
+
+    async function loadFeaturedProducts() {
+      try {
+        const data = await API.get('/products/featured/list');
+        const grid = document.getElementById('featuredProducts');
+
+        if (data.products.length === 0) {
+          grid.innerHTML = '<p class="text-center text-muted">No featured products yet.</p>';
+          return;
+        }
+
+        grid.innerHTML = data.products.map(p => renderProductCard(p)).join('');
+      } catch (error) {
+        document.getElementById('featuredProducts').innerHTML =
+          '<p class="text-center text-muted">Could not load products. Make sure the backend is running.</p>';
+      }
+    }
+
+    function renderProductCard(p) {
+      const hasDiscount = p.discount_price && parseFloat(p.discount_price) < parseFloat(p.price);
+      const currentPrice = hasDiscount ? p.discount_price : p.price;
+      const discount = hasDiscount ? Math.round((1 - p.discount_price / p.price) * 100) : 0;
+
+      return `
+        <div class="product-card slide-up">
+          ${hasDiscount ? `<span class="product-tag">-${discount}%</span>` : (p.is_featured ? '<span class="product-tag featured">FEATURED</span>' : '')}
+          <button class="wishlist-btn" onclick="addToWishlist(${p.id})"><i class="fas fa-heart"></i></button>
+          <a href="pages/product-detail.html?id=${p.id}" class="product-image">
+            ${p.image ? `<img src="${Utils.getImageUrl(p.image)}" alt="${p.name}" onerror="this.style.display='none'; this.parentElement.innerHTML+='<i class=\\'fas fa-pills\\'></i>'">` : '<i class="fas fa-pills"></i>'}
+          </a>
+          <div class="product-info">
+            <div class="product-category">${p.category_name || 'Health'}</div>
+            <h3>${p.name}</h3>
+            <div class="product-rating">
+              <span class="stars">${Utils.renderStars(p.average_rating || 0)}</span>
+              <span>(${p.review_count || 0})</span>
+            </div>
+            <div class="product-price">
+              <span class="price-current">${Utils.formatPrice(currentPrice)}</span>
+              ${hasDiscount ? `<span class="price-old">${Utils.formatPrice(p.price)}</span>` : ''}
+            </div>
+          </div>
+          <div class="product-actions">
+            <button class="btn btn-primary" onclick="addToCart(${p.id}, '${p.name.replace(/'/g, "\\'")}', ${currentPrice}, '${p.image || ''}')">
+              <i class="fas fa-cart-plus"></i> Add
+            </button>
+            <a href="pages/product-detail.html?id=${p.id}" class="btn btn-outline">
+              <i class="fas fa-eye"></i>
+            </a>
+          </div>
+        </div>
+      `;
+    }
+
+    function addToCart(id, name, price, image) {
+      Cart.add({ id, name, price, image });
+    }
+
+    async function addToWishlist(productId) {
+      if (!Utils.requireAuth()) return;
+      try {
+        await API.post('/user/wishlist', { product_id: productId });
+        Toast.success('Added to wishlist');
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile - ParaPharma</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/components.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <div class="container page-content">
+    <div class="section-header" style="text-align: left; margin-bottom: 2rem;">
+      <h2><i class="fas fa-user-circle"></i> My Profile</h2>
+      <p>Manage your account information</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 2rem;">
+      <div>
+        <<div class="card text-center">
+  <div id="avatarContainer" style="width: 120px; height: 120px; background: var(--primary-lighter); border-radius: 50%; margin: 0 auto 1rem; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 3rem; overflow: hidden; position: relative; cursor: pointer;" onclick="document.getElementById('avatarInput').click()" title="Click to change photo">
+    <i class="fas fa-user" id="avatarIcon"></i>
+    <img id="avatarImg" src="" alt="Avatar" style="display:none; width:100%; height:100%; object-fit:cover;">
+    <div style="position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.6); color: white; padding: 0.25rem; font-size: 0.7rem;">
+      <i class="fas fa-camera"></i> Change
+    </div>
+  </div>
+  <input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="uploadAvatar()">
+  <h3 id="profileName">Loading...</h3>
+  <p class="text-muted" id="profileEmail"></p>
+  <p class="text-muted mt-1" id="profileRole" style="font-size: 0.85rem;"></p>
+</div>
+
+        <div class="card mt-3">
+          <h4 style="margin-bottom: 1rem;">Quick Links</h4>
+          <a href="orders.html" class="btn btn-outline btn-block mb-2">
+            <i class="fas fa-box"></i> My Orders
+          </a>
+          <a href="wishlist.html" class="btn btn-outline btn-block mb-2">
+            <i class="fas fa-heart"></i> Wishlist
+          </a>
+          <button class="btn btn-secondary btn-block" onclick="UI.logout()">
+            <i class="fas fa-sign-out-alt"></i> Logout
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="card mb-3">
+          <h3 style="margin-bottom: 1.5rem;">Personal Information</h3>
+
+          <form id="profileForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">First Name</label>
+                <input type="text" id="firstName" class="form-control">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Last Name</label>
+                <input type="text" id="lastName" class="form-control">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input type="email" id="email" class="form-control" disabled>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Phone</label>
+              <input type="tel" id="phone" class="form-control">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Address</label>
+              <textarea id="address" class="form-control" rows="2"></textarea>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">City</label>
+                <input type="text" id="city" class="form-control">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Postal Code</label>
+                <input type="text" id="postalCode" class="form-control">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Preferred Language</label>
+              <select id="language" class="form-control">
+                <option value="fr">Français</option>
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+              </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+              <i class="fas fa-save"></i> Save Changes
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom: 1.5rem;">Change Password</h3>
+
+          <form id="passwordForm">
+            <div class="form-group">
+              <label class="form-label">Current Password</label>
+              <input type="password" id="currentPassword" class="form-control" required>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">New Password</label>
+                <input type="password" id="newPassword" class="form-control" required minlength="6">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Confirm New Password</label>
+                <input type="password" id="confirmNewPassword" class="form-control" required minlength="6">
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+              <i class="fas fa-key"></i> Change Password
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="footer"></div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/ui.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      UI.init();
+      if (!Utils.requireAuth()) return;
+      await loadProfile();
+    });
+
+    async function loadProfile() {
+      try {
+        const data = await API.get('/auth/me');
+        const u = data.user;
+
+        document.getElementById('profileName').textContent = `${u.first_name} ${u.last_name}`;
+        document.getElementById('profileEmail').textContent = u.email;
+        document.getElementById('profileRole').textContent = u.role.toUpperCase();
+        // Show existing avatar if user has one
+        if (u.avatar) {
+          document.getElementById('avatarImg').src = Utils.getImageUrl(u.avatar);
+          document.getElementById('avatarImg').style.display = 'block';
+          document.getElementById('avatarIcon').style.display = 'none';
+        }
+
+        document.getElementById('firstName').value = u.first_name || '';
+        document.getElementById('lastName').value = u.last_name || '';
+        document.getElementById('email').value = u.email;
+        document.getElementById('phone').value = u.phone || '';
+        document.getElementById('address').value = u.address || '';
+        document.getElementById('city').value = u.city || '';
+        document.getElementById('postalCode').value = u.postal_code || '';
+        document.getElementById('language').value = u.preferred_language || 'fr';
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await API.put('/auth/profile', {
+          first_name: document.getElementById('firstName').value,
+          last_name: document.getElementById('lastName').value,
+          phone: document.getElementById('phone').value,
+          address: document.getElementById('address').value,
+          city: document.getElementById('city').value,
+          postal_code: document.getElementById('postalCode').value,
+          preferred_language: document.getElementById('language').value
+        });
+
+        // Update local user object
+        const user = API.getUser();
+        user.first_name = document.getElementById('firstName').value;
+        user.last_name = document.getElementById('lastName').value;
+        localStorage.setItem('user', JSON.stringify(user));
+
+        Toast.success('Profile updated successfully');
+        document.getElementById('profileName').textContent = `${user.first_name} ${user.last_name}`;
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    });
+
+    document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const newPwd = document.getElementById('newPassword').value;
+      const confirm = document.getElementById('confirmNewPassword').value;
+
+      if (newPwd !== confirm) {
+        Toast.error('Passwords do not match');
+        return;
+      }
+
+      try {
+        await API.put('/auth/password', {
+          current_password: document.getElementById('currentPassword').value,
+          new_password: newPwd
+        });
+        Toast.success('Password changed successfully');
+        e.target.reset();
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    });
+
+async function uploadAvatar() {
+      const file = document.getElementById('avatarInput').files[0];
+      if (!file) return;
+
+      // Check file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        Toast.error('Image too large (max 5MB)');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('avatar', file);
+      // Need to send other required fields too
+      const u = API.getUser();
+      formData.append('first_name', document.getElementById('firstName').value);
+      formData.append('last_name', document.getElementById('lastName').value);
+      formData.append('phone', document.getElementById('phone').value);
+      formData.append('address', document.getElementById('address').value);
+      formData.append('city', document.getElementById('city').value);
+      formData.append('postal_code', document.getElementById('postalCode').value);
+      formData.append('preferred_language', document.getElementById('language').value);
+
+      try {
+        Toast.info('Uploading...');
+        const result = await API.put('/auth/profile', formData);
+        if (result.avatar) {
+          document.getElementById('avatarImg').src = Utils.getImageUrl(result.avatar);
+          document.getElementById('avatarImg').style.display = 'block';
+          document.getElementById('avatarIcon').style.display = 'none';
+        }
+        Toast.success('Profile photo updated!');
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }    
+  </script>
+</body>
+</html>

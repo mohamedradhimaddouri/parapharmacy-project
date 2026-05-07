@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Users - Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-layout">
+    <aside class="dashboard-sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon"><i class="fas fa-prescription-bottle-medical"></i></div>
+        <span>Admin Panel</span>
+      </div>
+      <div class="sidebar-section">Main</div>
+      <nav class="sidebar-menu">
+        <a href="dashboard.html"><i class="fas fa-chart-pie"></i> Dashboard</a>
+        <a href="products.html"><i class="fas fa-pills"></i> Products</a>
+        <a href="categories.html"><i class="fas fa-tags"></i> Categories</a>
+        <a href="orders.html"><i class="fas fa-shopping-bag"></i> Orders</a>
+      </nav>
+      <div class="sidebar-section">Management</div>
+      <nav class="sidebar-menu">
+        <a href="users.html" class="active"><i class="fas fa-users"></i> Users</a>
+        <a href="suppliers.html"><i class="fas fa-truck"></i> Suppliers</a>
+        <a href="../manager/stock.html"><i class="fas fa-warehouse"></i> Stock</a>
+      </nav>
+      <div class="sidebar-section">Account</div>
+      <nav class="sidebar-menu">
+        <a href="../../index.html"><i class="fas fa-home"></i> View Site</a>
+        <a href="#" onclick="UI.logout(); return false;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+      </nav>
+    </aside>
+
+    <main class="dashboard-main">
+      <div class="dashboard-header">
+        <button class="sidebar-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">
+          <i class="fas fa-bars"></i>
+        </button>
+        <div>
+          <h1>Users Management</h1>
+          <p class="subtitle">Manage user accounts and roles</p>
+        </div>
+        <button class="btn btn-primary" onclick="openUserModal()">
+          <i class="fas fa-user-plus"></i> Add User
+        </button>
+      </div>
+
+      <div class="data-table">
+        <div class="table-header">
+          <h2>All Users</h2>
+          <div class="table-actions">
+            <select id="roleFilter" class="form-control" onchange="loadUsers()">
+              <option value="">All roles</option>
+              <option value="client">Clients</option>
+              <option value="manager">Managers</option>
+              <option value="admin">Admins</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Role</th>
+                <th>Orders</th>
+                <th>Status</th>
+                <th>Joined</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="usersTable">
+              <tr><td colspan="8" class="text-center"><div class="spinner" style="margin: 2rem auto;"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- User Modal -->
+  <div id="userModal" class="modal-overlay">
+    <div class="modal" style="max-width: 600px;">
+      <div class="modal-header">
+        <h2 id="userModalTitle">Add User</h2>
+        <button class="modal-close" onclick="closeUserModal()"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <form id="userForm">
+          <input type="hidden" id="userId">
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">First Name *</label>
+              <input type="text" id="firstName" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Last Name *</label>
+              <input type="text" id="lastName" class="form-control" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Email *</label>
+            <input type="email" id="email" class="form-control" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="tel" id="phone" class="form-control">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Role *</label>
+              <select id="role" class="form-control" required>
+                <option value="client">Client</option>
+                <option value="manager">Manager</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Status</label>
+              <select id="isActive" class="form-control">
+                <option value="1">Active</option>
+                <option value="0">Inactive</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group" id="passwordGroup">
+            <label class="form-label">Password *</label>
+            <input type="password" id="password" class="form-control" minlength="6">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeUserModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveUser()">Save User</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../js/api.js"></script>
+  <script src="../../js/ui.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      Theme.init();
+      if (!Utils.requireAuth() || !Utils.requireRole('admin')) return;
+      await loadUsers();
+    });
+
+    async function loadUsers() {
+      try {
+        const role = document.getElementById('roleFilter').value;
+        const url = role ? `/admin/users?role=${role}` : '/admin/users';
+        const data = await API.get(url);
+
+        const tbody = document.getElementById('usersTable');
+        if (data.users.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">No users found</td></tr>';
+          return;
+        }
+
+        const roleColors = { admin: 'danger', manager: 'warning', client: 'info' };
+
+        tbody.innerHTML = data.users.map(u => `
+          <tr>
+            <td>
+              <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <div style="width: 38px; height: 38px; background: var(--primary-lighter); color: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                  ${u.first_name[0]}${u.last_name[0]}
+                </div>
+                <strong>${u.first_name} ${u.last_name}</strong>
+              </div>
+            </td>
+            <td>${u.email}</td>
+            <td>${u.phone || '-'}</td>
+            <td><span class="status-badge status-${u.role === 'admin' ? 'cancelled' : u.role === 'manager' ? 'preparing' : 'shipped'}">${u.role}</span></td>
+            <td>${u.order_count}</td>
+            <td>
+              ${u.is_active
+                ? '<span class="stock-indicator stock-in">Active</span>'
+                : '<span class="stock-indicator stock-out">Inactive</span>'}
+            </td>
+            <td>${Utils.formatDate(u.created_at)}</td>
+            <td>
+              <button class="action-btn" onclick='editUser(${JSON.stringify(u)})' title="Edit"><i class="fas fa-edit"></i></button>
+              <button class="action-btn danger" onclick="deleteUser(${u.id})" title="Deactivate"><i class="fas fa-trash"></i></button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    function openUserModal() {
+      document.getElementById('userModalTitle').textContent = 'Add User';
+      document.getElementById('userForm').reset();
+      document.getElementById('userId').value = '';
+      document.getElementById('passwordGroup').style.display = 'block';
+      document.getElementById('password').required = true;
+      document.getElementById('userModal').classList.add('active');
+    }
+
+    function editUser(user) {
+      document.getElementById('userModalTitle').textContent = 'Edit User';
+      document.getElementById('userId').value = user.id;
+      document.getElementById('firstName').value = user.first_name;
+      document.getElementById('lastName').value = user.last_name;
+      document.getElementById('email').value = user.email;
+      document.getElementById('phone').value = user.phone || '';
+      document.getElementById('role').value = user.role;
+      document.getElementById('isActive').value = user.is_active ? '1' : '0';
+
+      document.getElementById('passwordGroup').style.display = 'none';
+      document.getElementById('password').required = false;
+
+      document.getElementById('userModal').classList.add('active');
+    }
+
+    function closeUserModal() {
+      document.getElementById('userModal').classList.remove('active');
+    }
+
+    async function saveUser() {
+      const id = document.getElementById('userId').value;
+      const data = {
+        first_name: document.getElementById('firstName').value,
+        last_name: document.getElementById('lastName').value,
+        email: document.getElementById('email').value,
+        phone: document.getElementById('phone').value,
+        role: document.getElementById('role').value
+      };
+
+      if (id) {
+        data.is_active = document.getElementById('isActive').value === '1';
+      } else {
+        data.password = document.getElementById('password').value;
+        if (!data.password) {
+          Toast.error('Password is required for new users');
+          return;
+        }
+      }
+
+      try {
+        if (id) {
+          await API.put(`/admin/users/${id}`, data);
+          Toast.success('User updated');
+        } else {
+          await API.post('/admin/users', data);
+          Toast.success('User created');
+        }
+        closeUserModal();
+        await loadUsers();
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    async function deleteUser(id) {
+      if (!confirm('Are you sure you want to deactivate this user?')) return;
+      try {
+        await API.delete(`/admin/users/${id}`);
+        Toast.success('User deactivated');
+        await loadUsers();
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+  </script>
+</body>
+</html>

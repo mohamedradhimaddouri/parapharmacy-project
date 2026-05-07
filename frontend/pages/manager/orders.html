@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Preparation - Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-layout">
+    <aside class="dashboard-sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon"><i class="fas fa-warehouse"></i></div>
+        <span>Manager Panel</span>
+      </div>
+      <div class="sidebar-section">Main</div>
+      <nav class="sidebar-menu">
+        <a href="dashboard.html"><i class="fas fa-chart-pie"></i> Dashboard</a>
+        <a href="stock.html"><i class="fas fa-warehouse"></i> Stock Management</a>
+        <a href="orders.html" class="active"><i class="fas fa-shopping-bag"></i> Orders</a>
+      </nav>
+      <div class="sidebar-section">Inventory</div>
+      <nav class="sidebar-menu">
+        <a href="../admin/products.html"><i class="fas fa-pills"></i> Products</a>
+        <a href="../admin/suppliers.html"><i class="fas fa-truck"></i> Suppliers</a>
+      </nav>
+      <div class="sidebar-section">Financial</div>
+      <nav class="sidebar-menu">
+        <a href="reports.html"><i class="fas fa-chart-line"></i> Reports</a>
+      </nav>
+      <div class="sidebar-section">Account</div>
+      <nav class="sidebar-menu">
+        <a href="../../index.html"><i class="fas fa-home"></i> View Site</a>
+        <a href="#" onclick="UI.logout(); return false;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+      </nav>
+    </aside>
+
+    <main class="dashboard-main">
+      <div class="dashboard-header">
+        <button class="sidebar-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">
+          <i class="fas fa-bars"></i>
+        </button>
+        <div>
+          <h1>Order Preparation</h1>
+          <p class="subtitle">Process and prepare customer orders</p>
+        </div>
+      </div>
+
+      <div class="data-table">
+        <div class="table-header">
+          <h2>Orders</h2>
+          <div class="table-actions">
+            <select id="statusFilter" class="form-control" onchange="loadOrders()">
+              <option value="">All</option>
+              <option value="pending" selected>Pending</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="preparing">Preparing</option>
+              <option value="shipped">Shipped</option>
+              <option value="delivered">Delivered</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Order #</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Items</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTable">
+              <tr><td colspan="7" class="text-center"><div class="spinner" style="margin: 2rem auto;"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="orderModal" class="modal-overlay">
+    <div class="modal" style="max-width: 800px;">
+      <div class="modal-header">
+        <h2 id="modalTitle">Prepare Order</h2>
+        <button class="modal-close" onclick="closeModal()"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="../../js/api.js"></script>
+  <script src="../../js/ui.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      Theme.init();
+      if (!Utils.requireAuth() || !Utils.requireRole('admin', 'manager')) return;
+      await loadOrders();
+    });
+
+    async function loadOrders() {
+      try {
+        const status = document.getElementById('statusFilter').value;
+        const url = status ? `/orders?status=${status}` : '/orders';
+        const data = await API.get(url);
+
+        const tbody = document.getElementById('ordersTable');
+        if (data.orders.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No orders</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.orders.map(o => `
+          <tr>
+            <td><strong>${o.order_number}</strong></td>
+            <td>
+              <div>${o.first_name} ${o.last_name}</div>
+              <div style="font-size: 0.85rem; color: var(--text-secondary);">${o.email}</div>
+            </td>
+            <td>${Utils.formatDate(o.created_at)}</td>
+            <td>${o.item_count}</td>
+            <td><strong>${Utils.formatPrice(o.total_amount)}</strong></td>
+            <td><span class="status-badge status-${o.status}">${o.status}</span></td>
+            <td>
+              <button class="btn btn-primary btn-sm" onclick="prepareOrder(${o.id})">
+                <i class="fas fa-clipboard-list"></i> Process
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    async function prepareOrder(id) {
+      try {
+        const data = await API.get(`/orders/${id}`);
+        const order = data.order;
+
+        document.getElementById('modalTitle').textContent = `Prepare Order ${order.order_number}`;
+        document.getElementById('modalBody').innerHTML = `
+          <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i>
+            <div>
+              <strong>Status: ${order.status}</strong><br>
+              Customer: ${order.first_name} ${order.last_name} | Phone: ${order.shipping_phone}
+            </div>
+          </div>
+
+          <h4 style="margin-bottom: 1rem;"><i class="fas fa-clipboard-list"></i> Picking List</h4>
+          <table style="width: 100%; margin-bottom: 1.5rem;">
+            <thead>
+              <tr style="background: var(--gray-50);">
+                <th style="padding: 0.5rem; text-align: left;">✓</th>
+                <th style="padding: 0.5rem; text-align: left;">Product</th>
+                <th style="padding: 0.5rem; text-align: left;">SKU</th>
+                <th style="padding: 0.5rem; text-align: center;">Qty</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${data.items.map((item, i) => `
+                <tr>
+                  <td style="padding: 0.5rem;"><input type="checkbox" id="check-${i}"></td>
+                  <td style="padding: 0.5rem;">${item.product_name}</td>
+                  <td style="padding: 0.5rem;"><code>${item.product_sku}</code></td>
+                  <td style="padding: 0.5rem; text-align: center;"><strong>${item.quantity}</strong></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+
+          <div class="card mb-3" style="background: var(--primary-lighter);">
+            <strong><i class="fas fa-truck"></i> Shipping To</strong>
+            <div>${order.shipping_address}</div>
+            <div>${order.shipping_city}${order.shipping_postal_code ? ', ' + order.shipping_postal_code : ''}</div>
+            <div><i class="fas fa-phone"></i> ${order.shipping_phone}</div>
+          </div>
+
+          <h4 style="margin-bottom: 1rem;">Update Status</h4>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button class="btn btn-secondary" onclick="updateOrderStatus(${order.id}, 'confirmed')">
+              <i class="fas fa-check"></i> Confirm
+            </button>
+            <button class="btn btn-secondary" onclick="updateOrderStatus(${order.id}, 'preparing')">
+              <i class="fas fa-box"></i> Preparing
+            </button>
+            <button class="btn btn-primary" onclick="updateOrderStatus(${order.id}, 'shipped')">
+              <i class="fas fa-truck"></i> Mark Shipped
+            </button>
+            <button class="btn btn-primary" onclick="updateOrderStatus(${order.id}, 'delivered')">
+              <i class="fas fa-check-double"></i> Mark Delivered
+            </button>
+            <button class="btn btn-danger" onclick="updateOrderStatus(${order.id}, 'cancelled')">
+              <i class="fas fa-times"></i> Cancel
+            </button>
+          </div>
+
+          <div class="mt-3">
+            <button class="btn btn-outline btn-block" onclick="printInvoice(${order.id})">
+              <i class="fas fa-print"></i> Print Invoice
+            </button>
+          </div>
+        `;
+
+        document.getElementById('orderModal').classList.add('active');
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    async function updateOrderStatus(orderId, status) {
+      try {
+        await API.put(`/orders/${orderId}/status`, { status });
+        Toast.success(`Order updated to "${status}"`);
+        closeModal();
+        await loadOrders();
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    function printInvoice(orderId) {
+      window.print();
+      Toast.info('Print dialog opened');
+    }
+
+    function closeModal() {
+      document.getElementById('orderModal').classList.remove('active');
+    }
+  </script>
+</body>
+</html>

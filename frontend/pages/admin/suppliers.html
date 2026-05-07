@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Suppliers - Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../../css/main.css">
+  <link rel="stylesheet" href="../../css/components.css">
+  <link rel="stylesheet" href="../../css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-layout">
+    <aside class="dashboard-sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon"><i class="fas fa-prescription-bottle-medical"></i></div>
+        <span>Admin Panel</span>
+      </div>
+      <div class="sidebar-section">Main</div>
+      <nav class="sidebar-menu">
+        <a href="dashboard.html"><i class="fas fa-chart-pie"></i> Dashboard</a>
+        <a href="products.html"><i class="fas fa-pills"></i> Products</a>
+        <a href="categories.html"><i class="fas fa-tags"></i> Categories</a>
+        <a href="orders.html"><i class="fas fa-shopping-bag"></i> Orders</a>
+      </nav>
+      <div class="sidebar-section">Management</div>
+      <nav class="sidebar-menu">
+        <a href="users.html"><i class="fas fa-users"></i> Users</a>
+        <a href="suppliers.html" class="active"><i class="fas fa-truck"></i> Suppliers</a>
+        <a href="../manager/stock.html"><i class="fas fa-warehouse"></i> Stock</a>
+      </nav>
+      <div class="sidebar-section">Account</div>
+      <nav class="sidebar-menu">
+        <a href="../../index.html"><i class="fas fa-home"></i> View Site</a>
+        <a href="#" onclick="UI.logout(); return false;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+      </nav>
+    </aside>
+
+    <main class="dashboard-main">
+      <div class="dashboard-header">
+        <button class="sidebar-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">
+          <i class="fas fa-bars"></i>
+        </button>
+        <div>
+          <h1>Suppliers</h1>
+          <p class="subtitle">Manage your suppliers and partners</p>
+        </div>
+        <button class="btn btn-primary" onclick="openModal()">
+          <i class="fas fa-plus"></i> Add Supplier
+        </button>
+      </div>
+
+      <div class="data-table">
+        <div class="table-header">
+          <h2>All Suppliers</h2>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Contact</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>City</th>
+                <th>Products</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="suppliersTable">
+              <tr><td colspan="7" class="text-center"><div class="spinner" style="margin: 2rem auto;"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="supplierModal" class="modal-overlay">
+    <div class="modal" style="max-width: 600px;">
+      <div class="modal-header">
+        <h2 id="modalTitle">Add Supplier</h2>
+        <button class="modal-close" onclick="closeModal()"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <form id="supplierForm">
+          <input type="hidden" id="supplierId">
+
+          <div class="form-group">
+            <label class="form-label">Company Name *</label>
+            <input type="text" id="name" class="form-control" required>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Contact Person</label>
+              <input type="text" id="contactPerson" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tax ID</label>
+              <input type="text" id="taxId" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input type="email" id="email" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Phone</label>
+              <input type="tel" id="phone" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Address</label>
+            <textarea id="address" class="form-control" rows="2"></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">City</label>
+              <input type="text" id="city" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Country</label>
+              <input type="text" id="country" class="form-control" value="Tunisia">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Notes</label>
+            <textarea id="notes" class="form-control" rows="2"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveSupplier()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../js/api.js"></script>
+  <script src="../../js/ui.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      Theme.init();
+      if (!Utils.requireAuth() || !Utils.requireRole('admin', 'manager')) return;
+      await loadSuppliers();
+    });
+
+    async function loadSuppliers() {
+      try {
+        const data = await API.get('/admin/suppliers');
+        const tbody = document.getElementById('suppliersTable');
+
+        if (data.suppliers.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No suppliers</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.suppliers.map(s => `
+          <tr>
+            <td><strong>${s.name}</strong></td>
+            <td>${s.contact_person || '-'}</td>
+            <td>${s.email || '-'}</td>
+            <td>${s.phone || '-'}</td>
+            <td>${s.city || '-'}</td>
+            <td>${s.product_count}</td>
+            <td>
+              <button class="action-btn" onclick='editSupplier(${JSON.stringify(s)})' title="Edit"><i class="fas fa-edit"></i></button>
+              <button class="action-btn danger" onclick="deleteSupplier(${s.id})" title="Remove"><i class="fas fa-trash"></i></button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    function openModal() {
+      document.getElementById('modalTitle').textContent = 'Add Supplier';
+      document.getElementById('supplierForm').reset();
+      document.getElementById('supplierId').value = '';
+      document.getElementById('country').value = 'Tunisia';
+      document.getElementById('supplierModal').classList.add('active');
+    }
+
+    function editSupplier(s) {
+      document.getElementById('modalTitle').textContent = 'Edit Supplier';
+      document.getElementById('supplierId').value = s.id;
+      document.getElementById('name').value = s.name;
+      document.getElementById('contactPerson').value = s.contact_person || '';
+      document.getElementById('taxId').value = s.tax_id || '';
+      document.getElementById('email').value = s.email || '';
+      document.getElementById('phone').value = s.phone || '';
+      document.getElementById('address').value = s.address || '';
+      document.getElementById('city').value = s.city || '';
+      document.getElementById('country').value = s.country || 'Tunisia';
+      document.getElementById('notes').value = s.notes || '';
+      document.getElementById('supplierModal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('supplierModal').classList.remove('active');
+    }
+
+    async function saveSupplier() {
+      const id = document.getElementById('supplierId').value;
+      const data = {
+        name: document.getElementById('name').value,
+        contact_person: document.getElementById('contactPerson').value,
+        tax_id: document.getElementById('taxId').value,
+        email: document.getElementById('email').value,
+        phone: document.getElementById('phone').value,
+        address: document.getElementById('address').value,
+        city: document.getElementById('city').value,
+        country: document.getElementById('country').value,
+        notes: document.getElementById('notes').value,
+        is_active: true
+      };
+
+      try {
+        if (id) {
+          await API.put(`/admin/suppliers/${id}`, data);
+          Toast.success('Supplier updated');
+        } else {
+          await API.post('/admin/suppliers', data);
+          Toast.success('Supplier created');
+        }
+        closeModal();
+        await loadSuppliers();
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+
+    async function deleteSupplier(id) {
+      if (!confirm('Remove this supplier?')) return;
+      try {
+        await API.delete(`/admin/suppliers/${id}`);
+        Toast.success('Supplier removed');
+        await loadSuppliers();
+      } catch (error) {
+        Toast.error(error.message);
+      }
+    }
+  </script>
+</body>
+</html>
